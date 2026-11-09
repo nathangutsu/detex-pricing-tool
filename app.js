@@ -12,7 +12,7 @@ const state = {
 function loadState() {
   try {
     const d = localStorage.getItem(STORAGE_DISCOUNT);
-    if (d !== null && !isNaN(parseFloat(d))) state.discountPct = parseFloat(d);
+    if (d !== null && !isNaN(parseFloat(d))) state.discountPct = r2(parseFloat(d));
   } catch (e) {}
   // Quotes intentionally do NOT persist across page loads — every visit starts with an empty
   // quote so stale line items from an earlier session can never linger. Clean up any quote
@@ -29,11 +29,25 @@ function saveDiscount() {
   try { localStorage.setItem(STORAGE_DISCOUNT, String(state.discountPct)); } catch (e) {}
 }
 
+// Everything shown is rounded to two decimals: percentages and dollar amounts. Net unit prices are rounded
+// to the cent BEFORE multiplying by quantity, so what's displayed always adds up (no 5.4999999999999% off).
+function r2(n) {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
 function multiplierFromPct(pct) {
-  return Math.max(0, (100 - pct) / 100);
+  return Math.max(0, (100 - r2(pct)) / 100);
 }
 function pctFromMultiplier(mult) {
-  return Math.max(0, (1 - mult) * 100);
+  return r2(Math.max(0, (1 - mult) * 100));
+}
+function netUnitPrice(list, pct) {
+  return r2(list * multiplierFromPct(pct));
+}
+// Net multiplier for display: two decimals (.35), or up to four when the discount needs them (0.9475 -> .9475).
+function fmtMult(mult) {
+  let t = mult.toFixed(4).replace(/0+$/, '');
+  const dec = (t.split('.')[1] || '').length;
+  return dec < 2 ? mult.toFixed(2) : t;
 }
 function money(n) {
   return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -104,7 +118,7 @@ function renderResults() {
 
 // One catalog row as a card with qty + Add to Quote. `prefix` keeps the qty input ids unique per tab.
 function catalogCardHtml(r, idx, prefix) {
-  const net = r.price * multiplierFromPct(state.discountPct);
+  const net = netUnitPrice(r.price, state.discountPct);
   return `
     <div class="card">
       <div class="card-head">
@@ -223,7 +237,7 @@ function renderSkuResult() {
   }
 
   const mult = multiplierFromPct(state.discountPct);
-  const net = result.total * mult;
+  const net = netUnitPrice(result.total, state.discountPct);
 
   const rows = result.lines.map(l => `
     <tr>
@@ -290,13 +304,13 @@ function initDiscountBar() {
   const multInput = document.getElementById('discountMultInput');
 
   pctInput.value = state.discountPct;
-  multInput.value = multiplierFromPct(state.discountPct).toFixed(4);
+  multInput.value = fmtMult(multiplierFromPct(state.discountPct));
 
   pctInput.addEventListener('input', () => {
     const v = parseFloat(pctInput.value);
     if (isNaN(v)) return;
-    state.discountPct = v;
-    multInput.value = multiplierFromPct(v).toFixed(4);
+    state.discountPct = r2(v);
+    multInput.value = fmtMult(multiplierFromPct(state.discountPct));
     saveDiscount();
     renderResults();
   });
@@ -305,7 +319,7 @@ function initDiscountBar() {
     const v = parseFloat(multInput.value);
     if (isNaN(v)) return;
     state.discountPct = pctFromMultiplier(v);
-    pctInput.value = Number(state.discountPct.toFixed(4));
+    pctInput.value = state.discountPct;
     saveDiscount();
     renderResults();
   });
@@ -349,9 +363,9 @@ function renderQuote() {
 
   tbody.innerHTML = state.quote.map((l, i) => {
     const mult = multiplierFromPct(l.discountPct);
-    const netUnit = l.listPrice * mult;
-    const extList = l.listPrice * l.qty;
-    const extNet = netUnit * l.qty;
+    const netUnit = netUnitPrice(l.listPrice, l.discountPct);
+    const extList = r2(l.listPrice * l.qty);
+    const extNet = r2(netUnit * l.qty);
     listTotal += extList;
     netTotal += extNet;
     return `
@@ -364,7 +378,7 @@ function renderQuote() {
         </td>
         <td style="max-width:320px;">${renderQuoteDesc(l)}${l.note ? `<div class="note-flag">⚠ ${escapeHtml(l.note)}</div>` : ''}</td>
         <td class="num">${money(l.listPrice)}</td>
-        <td><input type="number" class="qb-disc" min="0" max="100" step="0.1" value="${l.discountPct}" onchange="updateQuoteLine(${i}, 'discountPct', this.value)">%</td>
+        <td><input type="number" class="qb-disc" min="0" max="100" step="0.01" value="${r2(l.discountPct)}" onchange="updateQuoteLine(${i}, 'discountPct', this.value)">%</td>
         <td class="num">${money(netUnit)}</td>
         <td class="num">${money(extNet)}</td>
         <td><button class="btn danger small" onclick="removeQuoteLine(${i})">✕</button></td>
@@ -372,8 +386,8 @@ function renderQuote() {
     `;
   }).join('');
 
-  document.getElementById('totListVal').textContent = money(listTotal);
-  document.getElementById('totNetVal').textContent = money(netTotal);
+  document.getElementById('totListVal').textContent = money(r2(listTotal));
+  document.getElementById('totNetVal').textContent = money(r2(netTotal));
 
   updateEmailPreview();
 }
@@ -428,9 +442,9 @@ function buildEmailText() {
   let listTotal = 0, netTotal = 0;
   state.quote.forEach((l, i) => {
     const mult = multiplierFromPct(l.discountPct);
-    const netUnit = l.listPrice * mult;
-    const extNet = netUnit * l.qty;
-    listTotal += l.listPrice * l.qty;
+    const netUnit = netUnitPrice(l.listPrice, l.discountPct);
+    const extNet = r2(netUnit * l.qty);
+    listTotal += r2(l.listPrice * l.qty);
     netTotal += extNet;
     lines.push(`Line ${i + 1}: ${l.part}`);
     if (l.breakdown && l.breakdown.length) {
@@ -439,14 +453,14 @@ function buildEmailText() {
       lines.push(...wrapEmail(l.desc, '   ', '   '));
     }
     lines.push(`   List: ${money(l.listPrice)}`);
-    const multStr = mult.toFixed(2).replace(/^0\./, '.');
+    const multStr = fmtMult(mult).replace(/^0\./, '.');
     lines.push(`   Qty ${l.qty} x ${money(netUnit)} = ${money(extNet)}  (net @ ${multStr})`);
     lines.push('');
   });
 
   lines.push('----------------------------------------');
-  lines.push(`List Total:  ${money(listTotal)}`);
-  lines.push(`Net Total:   ${money(netTotal)}`);
+  lines.push(`List Total:  ${money(r2(listTotal))}`);
+  lines.push(`Net Total:   ${money(r2(netTotal))}`);
 
   return lines.join('\n');
 }
@@ -466,7 +480,7 @@ function updateEmailPreview() {
 window.updateQuoteLine = function (i, field, value) {
   const v = parseFloat(value);
   if (isNaN(v) || v < 0) return;
-  state.quote[i][field] = v;
+  state.quote[i][field] = field === 'discountPct' ? r2(v) : v;
   saveQuote();
   renderQuote();
 };
