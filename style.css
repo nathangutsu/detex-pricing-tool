@@ -412,26 +412,6 @@ table.quote-table input[type="number"] {
   margin-top: 16px;
 }
 
-.email-preview-box {
-  width: 100%;
-  min-height: 220px;
-  resize: vertical;
-  background: var(--bg-2);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  color: var(--text-0);
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  line-height: 1.5;
-  padding: 14px 16px;
-  margin-top: 8px;
-}
-
-.email-preview-box:focus {
-  outline: none;
-  border-color: var(--blue);
-}
-
 .toast {
   position: fixed;
   bottom: 24px;
@@ -462,14 +442,35 @@ footer.foot {
 
 footer.foot b { color: var(--text-1); }
 
+/* Quote document preview: a white sheet; the document styles itself inline, so undo the app's dark theme. */
+.quote-doc {
+  background: #fff;
+  color: #111;
+  padding: 32px;
+  border-radius: 8px;
+  max-width: 784px;
+  overflow-x: auto;
+}
+.quote-doc table, .quote-doc thead, .quote-doc tbody, .quote-doc tr, .quote-doc th, .quote-doc td,
+.quote-doc div, .quote-doc span, .quote-doc ul, .quote-doc li { all: revert; }
+
+@page { size: letter; margin: 0.6in; }
+
+/* With a quote open on the Quote Builder tab, printing outputs only the quote document. */
 @media print {
-  .tabs, .toolbar, .quote-actions, .email-preview-wrap, .discount-bar .btn, footer.foot .no-print, header.top .tabs { display: none !important; }
-  body { background: #fff !important; color: #000 !important; }
-  .card, table.quote-table, .totals-card, .discount-bar { border-color: #ccc !important; background: #fff !important; }
-  table.quote-table th { background: #eee !important; color: #000 !important; }
-  table.quote-table td { color: #000 !important; }
-  .qb-breakdown-row span, .info-line { color: #000 !important; }
-  .totals-card .tot .val { color: #000 !important; }
+  html, body { background: #fff !important; color: #000 !important; min-height: 0 !important; }
+  .quote-doc th, .quote-doc td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.has-quote:has(#panel-quote.active) .discount-bar,
+  body.has-quote:has(#panel-quote.active) .tabs,
+  body.has-quote:has(#panel-quote.active) header.top,
+  body.has-quote:has(#panel-quote.active) footer.foot,
+  body.has-quote:has(#panel-quote.active) #toast,
+  body.has-quote:has(#panel-quote.active) #panel-quote > :not(#emailPreviewWrap),
+  body.has-quote:has(#panel-quote.active) #emailPreviewWrap > .results-meta { display: none !important; }
+  body.has-quote:has(#panel-quote.active) .wrap { max-width: none; margin: 0; padding: 0; }
+  body.has-quote:has(#panel-quote.active) #emailPreviewWrap { margin: 0; padding: 0; border: 0; }
+  .quote-doc { padding: 0; border-radius: 0; max-width: none; overflow: visible; }
+  .quote-doc > div { max-width: none !important; }
 }
 
 @media (max-width: 640px) {

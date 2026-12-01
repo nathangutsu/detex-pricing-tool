@@ -465,16 +465,112 @@ function buildEmailText() {
   return lines.join('\n');
 }
 
+// Formatted quote document (8.5 x 11). The same markup is the on-screen preview, the printed page and
+// the rich "Copy for Email" clipboard content, so every style is inline: email programs drop stylesheets.
+const DOC_NAVY = '#14213d';
+function quoteDocHtml() {
+  if (state.quote.length === 0) return '';
+  const mults = state.quote.map(l => fmtMult(multiplierFromPct(l.discountPct)).replace(/^0\./, '.'));
+  const sameMult = mults.every(m => m === mults[0]);
+  const prepared = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const cell = 'padding:3px 8px;vertical-align:top;text-align:left;';
+  const num = cell + 'text-align:right;white-space:nowrap;';
+  const head = `background-color:${DOC_NAVY};color:#ffffff;padding:6px 8px;font-size:10.5pt;font-weight:bold;`;
+  const lineCell = (base, extra) => `${base}border-top:1px solid #9aa3b2;background-color:#eef1f6;padding-top:7px;padding-bottom:7px;font-weight:bold;${extra || ''}`;
+
+  let listTotal = 0, netTotal = 0;
+  const bodies = state.quote.map((l, i) => {
+    const netUnit = netUnitPrice(l.listPrice, l.discountPct);
+    const extNet = r2(netUnit * l.qty);
+    listTotal += r2(l.listPrice * l.qty);
+    netTotal += extNet;
+
+    let rows = `<tr>
+      <td style="${lineCell(cell)}">${i + 1}</td>
+      <td style="${lineCell(cell, 'word-break:break-word;')}">${escapeHtml(l.part)}</td>
+      <td style="${lineCell(num)}">${l.qty}</td>
+      <td style="${lineCell(num)}">${money(l.listPrice)}</td>
+      <td style="${lineCell(num)}">${money(netUnit)}${sameMult ? '' : `<br><span style="font-weight:normal;font-size:8.5pt;">@ ${mults[i]}</span>`}</td>
+      <td style="${lineCell(num)}">${money(extNet)}</td>
+    </tr>`;
+
+    const compRow = (inner, price) => `<tr>
+      <td style="${cell}"></td>
+      <td style="${cell}padding-left:16px;">${inner}</td>
+      <td style="${num}"></td>
+      <td style="${num}">${price}</td>
+      <td style="${num}"></td>
+      <td style="${num}"></td>
+    </tr>`;
+
+    if (l.breakdown && l.breakdown.length) {
+      rows += l.breakdown.map(b => {
+        const label = String(b.label);
+        const cut = label.indexOf(' - ');
+        const long = cut > 0 && label.length > 70;
+        const title = long ? label.slice(0, cut) : label;
+        const parts = long ? label.slice(cut + 3).split(/;\s*/).filter(Boolean) : [];
+        const small = 'font-size:8.5pt;line-height:1.4;color:#444444;';
+        let inner = escapeHtml(title);
+        if (parts.length) {
+          inner += `<div style="${small}">${escapeHtml(parts[0])}</div>`;
+          if (parts.length > 1) {
+            inner += `<ul style="${small}margin:2px 0;padding-left:16px;">${parts.slice(1).map(p => `<li style="margin:0;">${escapeHtml(p)}</li>`).join('')}</ul>`;
+          }
+        }
+        if (b.info) inner += `<div style="font-size:8.5pt;line-height:1.4;font-style:italic;">${escapeHtml(b.info)}</div>`;
+        return compRow(inner, money(b.price));
+      }).join('');
+    } else if (l.desc) {
+      rows += compRow(escapeHtml(l.desc), '');
+    }
+    return `<tbody style="page-break-inside:avoid;break-inside:avoid;">${rows}</tbody>`;
+  }).join('');
+
+  const totalCell = (extra) => `${num}padding-top:6px;padding-bottom:6px;${extra || ''}`;
+  const netRule = `border-top:2px solid ${DOC_NAVY};font-weight:bold;font-size:13pt;`;
+  const totals = `<tbody style="page-break-inside:avoid;break-inside:avoid;">
+    <tr><td colspan="2" style="${cell}border-top:1px solid #9aa3b2;"></td>
+      <td colspan="3" style="${totalCell('text-align:left;border-top:1px solid #9aa3b2;')}">List Total</td>
+      <td style="${totalCell('border-top:1px solid #9aa3b2;')}">${money(r2(listTotal))}</td></tr>
+    <tr><td colspan="2" style="${cell}"></td>
+      <td colspan="3" style="${totalCell('text-align:left;' + netRule)}">Net Total</td>
+      <td style="${totalCell(netRule)}">${money(r2(netTotal))}</td></tr>
+  </tbody>`;
+
+  const meta = [`Prepared ${prepared}`, `List prices effective ${escapeHtml(DETEX_META.effectiveDate)}`];
+  if (sameMult) meta.push(`Net multiplier ${mults[0]}`);
+
+  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#111111;max-width:720px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;">
+      <tr>
+        <td style="vertical-align:bottom;padding:0 0 8px 0;border-bottom:3px solid ${DOC_NAVY};font-size:17pt;font-weight:bold;color:${DOC_NAVY};">DETEX Pricing</td>
+        <td style="vertical-align:bottom;text-align:right;padding:0 0 8px 0;border-bottom:3px solid ${DOC_NAVY};font-size:8.5pt;line-height:1.5;">${meta.join('<br>')}</td>
+      </tr>
+    </table>
+    <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin-top:14px;font-size:9pt;">
+      <thead><tr>
+        <th style="${head}text-align:left;width:34px;">Line</th>
+        <th style="${head}text-align:left;">Part / Description</th>
+        <th style="${head}text-align:right;">Qty</th>
+        <th style="${head}text-align:right;">List</th>
+        <th style="${head}text-align:right;white-space:nowrap;">Net Each</th>
+        <th style="${head}text-align:right;white-space:nowrap;">Ext. Net</th>
+      </tr></thead>
+      ${bodies}
+      ${totals}
+    </table>
+  </div>`;
+}
+
 function updateEmailPreview() {
   const box = document.getElementById('emailPreviewBox');
   const wrap = document.getElementById('emailPreviewWrap');
-  if (state.quote.length === 0) {
-    wrap.style.display = 'none';
-    box.value = '';
-    return;
-  }
-  wrap.style.display = '';
-  box.value = buildEmailText();
+  const html = quoteDocHtml();
+  box.innerHTML = html;
+  wrap.style.display = html ? '' : 'none';
+  document.body.classList.toggle('has-quote', !!html);
 }
 
 window.updateQuoteLine = function (i, field, value) {
@@ -502,16 +598,33 @@ function initQuoteActions() {
 
   document.getElementById('printQuoteBtn').addEventListener('click', () => window.print());
 
-  document.getElementById('emailQuoteBtn').addEventListener('click', () => {
-    if (state.quote.length === 0) return;
-    const text = buildEmailText();
-    navigator.clipboard.writeText(text).then(() => showToast('Quote copied — paste into your email')).catch(() => {
-      const box = document.getElementById('emailPreviewBox');
-      box.select();
-      document.execCommand('copy');
-      showToast('Quote copied — paste into your email');
+  document.getElementById('emailQuoteBtn').addEventListener('click', copyQuoteForEmail);
+}
+
+// Puts both a formatted (HTML) and a plain-text version on the clipboard; the email program picks.
+function copyQuoteForEmail() {
+  if (state.quote.length === 0) return;
+  const done = () => showToast('Quote copied — paste into your email');
+  const fallback = () => {
+    // Copying a selection of the rendered preview keeps its formatting.
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById('emailPreviewBox'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const ok = document.execCommand('copy');
+    sel.removeAllRanges();
+    showToast(ok ? 'Quote copied — paste into your email' : 'Copy failed — select the preview and copy it manually');
+  };
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    const item = new ClipboardItem({
+      'text/html': new Blob([quoteDocHtml()], { type: 'text/html' }),
+      'text/plain': new Blob([buildEmailText()], { type: 'text/plain' }),
     });
-  });
+    navigator.clipboard.write([item]).then(done).catch(fallback);
+  } else {
+    fallback();
+  }
 }
 
 // ---------- Init ----------
