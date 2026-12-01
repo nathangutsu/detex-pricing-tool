@@ -233,6 +233,16 @@ function pickTrimPrice(trimEntry, requestedFinish) {
   return null;
 }
 
+// SN1 sex nut kits are priced per set, and each device page says how many sets it needs: [with trim, device only].
+// (PDF pp.12-21 Advantex, 46-48 Value; narrow-stile Value variants match their base series.)
+// 40 and V40 are always quoted at 2 sets, even with trim (which needs only 1) — user's decision.
+const SN1_SETS = {
+  '10': [1, 3], '20': [3, 5], '21': [2, 4], '27': [1, 3], '30': [1, 3], '40': [2, 2], '50': [3, 4], '51': [2, 3],
+  '60': [1, 2], '61': [1, 2], '62': [1, 2], '63': [1, 2],
+  '70': [1, 3], '71': [1, 3], '80': [1, 3], '81': [1, 3], '82': [1, 3], '83': [1, 3], '87': [1, 3],
+  'V40': [2, 2], 'V50': [3, 4], 'V51': [2, 3],
+};
+
 function buildAssembledSku(raw) {
   // Typed case never matters; everything echoed back is capitals. People naturally write door widths
   // with an inch mark (48", 48”, 48″) even though the SKU token is just the number — strip those so
@@ -355,6 +365,13 @@ function buildAssembledSku(raw) {
         unresolved.push(`"${tok}" is priced as the Tornado Rated device option on ${rules.label}, so lever style T can't be specified in the same string.`);
       }
       const optLine = { label: `${upper} — ${o.label}`, price: o.price, page: o.page };
+      if (upper === 'SN1' && SN1_SETS[seriesKey]) {
+        const sets = SN1_SETS[seriesKey][trimCode ? 0 : 1];
+        // The 60-63 Series device-only requirement is one long set plus one short set.
+        const mix = /^6[0-3]$/.test(seriesKey) ? (sets === 2 ? ', 1 long + 1 short' : ', long') : '';
+        optLine.label = `SN1 — Sex Nuts/Throughbolts (${sets} set${sets > 1 ? 's' : ''}${mix} x $${o.price})`;
+        optLine.price = sets * o.price;
+      }
       if (upper === 'F' || upper === 'FH') {
         optLine.info = 'Fire Rated devices come Less Dogging (LD) only (PDF p.35).';
         fireRated = true;
