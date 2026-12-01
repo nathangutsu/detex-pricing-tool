@@ -474,10 +474,10 @@ function quoteDocHtml() {
   const sameMult = mults.every(m => m === mults[0]);
   const prepared = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
-  const cell = 'padding:3px 8px;vertical-align:top;text-align:left;';
+  const cell = 'padding:2px 4px;vertical-align:top;text-align:left;';
   const num = cell + 'text-align:right;white-space:nowrap;';
-  const head = `background-color:${DOC_NAVY};color:#ffffff;padding:6px 8px;font-size:10.5pt;font-weight:bold;`;
-  const lineCell = (base, extra) => `${base}border-top:1px solid #9aa3b2;background-color:#eef1f6;padding-top:7px;padding-bottom:7px;font-weight:bold;${extra || ''}`;
+  const head = `background-color:${DOC_NAVY};color:#ffffff;padding:4px;font-size:8pt;white-space:nowrap;font-weight:bold;`;
+  const lineCell = (base, extra) => `${base}border-top:1px solid #9aa3b2;background-color:#eef1f6;padding-top:4px;padding-bottom:4px;font-weight:bold;${extra || ''}`;
 
   let listTotal = 0, netTotal = 0;
   const bodies = state.quote.map((l, i) => {
@@ -491,13 +491,13 @@ function quoteDocHtml() {
       <td style="${lineCell(cell, 'word-break:break-word;')}">${escapeHtml(l.part)}</td>
       <td style="${lineCell(num)}">${l.qty}</td>
       <td style="${lineCell(num)}">${money(l.listPrice)}</td>
-      <td style="${lineCell(num)}">${money(netUnit)}${sameMult ? '' : `<br><span style="font-weight:normal;font-size:8.5pt;">@ ${mults[i]}</span>`}</td>
+      <td style="${lineCell(num)}">${money(netUnit)}${sameMult ? '' : `<br><span style="font-weight:normal;font-size:7pt;">@ ${mults[i]}</span>`}</td>
       <td style="${lineCell(num)}">${money(extNet)}</td>
     </tr>`;
 
     const compRow = (inner, price) => `<tr>
       <td style="${cell}"></td>
-      <td style="${cell}padding-left:16px;">${inner}</td>
+      <td style="${cell}padding-left:10px;">${inner}</td>
       <td style="${num}"></td>
       <td style="${num}">${price}</td>
       <td style="${num}"></td>
@@ -511,15 +511,15 @@ function quoteDocHtml() {
         const long = cut > 0 && label.length > 70;
         const title = long ? label.slice(0, cut) : label;
         const parts = long ? label.slice(cut + 3).split(/;\s*/).filter(Boolean) : [];
-        const small = 'font-size:8.5pt;line-height:1.4;color:#444444;';
+        const small = 'font-size:7pt;line-height:1.3;color:#444444;';
         let inner = escapeHtml(title);
         if (parts.length) {
           inner += `<div style="${small}">${escapeHtml(parts[0])}</div>`;
           if (parts.length > 1) {
-            inner += `<ul style="${small}margin:2px 0;padding-left:16px;">${parts.slice(1).map(p => `<li style="margin:0;">${escapeHtml(p)}</li>`).join('')}</ul>`;
+            inner += `<ul style="${small}margin:2px 0;padding-left:12px;">${parts.slice(1).map(p => `<li style="margin:0;">${escapeHtml(p)}</li>`).join('')}</ul>`;
           }
         }
-        if (b.info) inner += `<div style="font-size:8.5pt;line-height:1.4;font-style:italic;">${escapeHtml(b.info)}</div>`;
+        if (b.info) inner += `<div style="font-size:7pt;line-height:1.3;font-style:italic;">${escapeHtml(b.info)}</div>`;
         return compRow(inner, money(b.price));
       }).join('');
     } else if (l.desc) {
@@ -528,8 +528,8 @@ function quoteDocHtml() {
     return `<tbody style="page-break-inside:avoid;break-inside:avoid;">${rows}</tbody>`;
   }).join('');
 
-  const totalCell = (extra) => `${num}padding-top:6px;padding-bottom:6px;${extra || ''}`;
-  const netRule = `border-top:2px solid ${DOC_NAVY};font-weight:bold;font-size:13pt;`;
+  const totalCell = (extra) => `${num}padding-top:3px;padding-bottom:3px;${extra || ''}`;
+  const netRule = `border-top:2px solid ${DOC_NAVY};font-weight:bold;font-size:10pt;`;
   const totals = `<tbody style="page-break-inside:avoid;break-inside:avoid;">
     <tr><td colspan="2" style="${cell}border-top:1px solid #9aa3b2;"></td>
       <td colspan="3" style="${totalCell('text-align:left;border-top:1px solid #9aa3b2;')}">List Total</td>
@@ -542,21 +542,21 @@ function quoteDocHtml() {
   const meta = [`Prepared ${prepared}`, `List prices effective ${escapeHtml(DETEX_META.effectiveDate)}`];
   if (sameMult) meta.push(`Net multiplier ${mults[0]}`);
 
-  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#111111;max-width:720px;">
+  return `<div style="font-family:Arial,Helvetica,sans-serif;color:#111111;max-width:600px;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;">
       <tr>
-        <td style="vertical-align:bottom;padding:0 0 8px 0;border-bottom:3px solid ${DOC_NAVY};font-size:17pt;font-weight:bold;color:${DOC_NAVY};">DETEX Pricing</td>
-        <td style="vertical-align:bottom;text-align:right;padding:0 0 8px 0;border-bottom:3px solid ${DOC_NAVY};font-size:8.5pt;line-height:1.5;">${meta.join('<br>')}</td>
+        <td style="vertical-align:bottom;padding:0 0 5px 0;border-bottom:3px solid ${DOC_NAVY};font-size:13pt;font-weight:bold;color:${DOC_NAVY};">DETEX Pricing</td>
+        <td style="vertical-align:bottom;text-align:right;padding:0 0 5px 0;border-bottom:3px solid ${DOC_NAVY};font-size:7pt;line-height:1.4;">${meta.join('<br>')}</td>
       </tr>
     </table>
-    <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin-top:14px;font-size:9pt;">
+    <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;margin-top:8px;font-size:8pt;">
       <thead><tr>
-        <th style="${head}text-align:left;width:34px;">Line</th>
+        <th style="${head}text-align:left;width:26px;" width="26">Line</th>
         <th style="${head}text-align:left;">Part / Description</th>
-        <th style="${head}text-align:right;">Qty</th>
-        <th style="${head}text-align:right;">List</th>
-        <th style="${head}text-align:right;white-space:nowrap;">Net Each</th>
-        <th style="${head}text-align:right;white-space:nowrap;">Ext. Net</th>
+        <th style="${head}text-align:right;width:24px;" width="24">Qty</th>
+        <th style="${head}text-align:right;width:60px;" width="60">List</th>
+        <th style="${head}text-align:right;width:60px;" width="60">Net Each</th>
+        <th style="${head}text-align:right;width:64px;" width="64">Ext. Net</th>
       </tr></thead>
       ${bodies}
       ${totals}
