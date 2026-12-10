@@ -6,13 +6,15 @@ const STORAGE_DISCOUNT = 'detex_discount_pct_v1';
 
 const state = {
   discountPct: 65, // % off list -> default net multiplier 0.35, current standing default
+  discountLabel: '65', // how the discount is written: a single % ("65") or a chain ("50-10")
   quote: [], // { part, desc, cat, uoi, listPrice, qty, discountPct, note }
 };
 
 function loadState() {
   try {
     const d = localStorage.getItem(STORAGE_DISCOUNT);
-    if (d !== null && !isNaN(parseFloat(d))) state.discountPct = r2(parseFloat(d));
+    const parsed = d !== null ? parseDiscount(d) : null;
+    if (parsed) setDiscount(parsed);
   } catch (e) {}
   // Quotes intentionally do NOT persist across page loads — every visit starts with an empty
   // quote so stale line items from an earlier session can never linger. Clean up any quote
@@ -26,7 +28,7 @@ function saveQuote() {
   // for the current page session.
 }
 function saveDiscount() {
-  try { localStorage.setItem(STORAGE_DISCOUNT, String(state.discountPct)); } catch (e) {}
+  try { localStorage.setItem(STORAGE_DISCOUNT, state.discountLabel); } catch (e) {}
 }
 
 // Everything shown is rounded to two decimals: percentages and dollar amounts. Net unit prices are rounded
@@ -39,6 +41,35 @@ function multiplierFromPct(pct) {
 }
 function pctFromMultiplier(mult) {
   return r2(Math.max(0, (1 - mult) * 100));
+}
+// A discount can be typed as a single percentage ("65") or as a chain ("50-10": 50% off, then 10% off
+// what's left = net multiplier .45). Returns { pct: effective % off, label } or null if not readable.
+function parseDiscount(text) {
+  const t = String(text).replace(/[%\s]/g, '');
+  if (!/^(\d+(\.\d*)?|\.\d+)(-(\d+(\.\d*)?|\.\d+))*$/.test(t)) return null;
+  const parts = t.split('-').map(Number);
+  if (parts.some(p => p > 100)) return null;
+  const pct = parts.length === 1 ? r2(parts[0])
+    : r2((1 - parts.reduce((m, p) => m * (1 - p / 100), 1)) * 100);
+  return { pct, label: parts.map(r2).join('-') };
+}
+// Typing a net multiplier writes the discount as "50 then the rest" when it is below .50 (.45 -> 50-10,
+// .35 -> 50-30); .50 and above is a single percentage (.60 -> 40).
+function discountFromMultiplier(mult) {
+  const pct = pctFromMultiplier(mult);
+  const m = multiplierFromPct(pct);
+  const label = m > 0 && m < 0.5 ? `50-${r2((1 - 2 * m) * 100)}` : String(pct);
+  return { pct, label };
+}
+function setDiscount(d) {
+  state.discountPct = d.pct;
+  state.discountLabel = d.label;
+}
+function offText(label) {
+  return label.includes('-') ? `${label} off` : `${label}% off`;
+}
+function lineDiscountLabel(l) {
+  return l.discountLabel || String(r2(l.discountPct));
 }
 function netUnitPrice(list, pct) {
   return r2(list * multiplierFromPct(pct));
@@ -133,7 +164,7 @@ function catalogCardHtml(r, idx, prefix) {
         </div>
         <div class="price-block">
           <div class="list-price">${money(r.price)}</div>
-          <div class="net-price">net ${money(net)} @ ${state.discountPct}% off</div>
+          <div class="net-price">net ${money(net)} @ ${offText(state.discountLabel)}</div>
         </div>
         <div class="add-controls">
           <input type="number" class="qty-input" min="1" value="1" id="${prefix}-${idx}">
@@ -195,6 +226,7 @@ window.addToQuote = function (idx, prefix) {
       listPrice: r.price,
       qty: qty,
       discountPct: state.discountPct,
+      discountLabel: state.discountLabel,
       note: r.note || null,
     });
   }
@@ -266,7 +298,7 @@ function renderSkuResult() {
         <div style="display:flex; justify-content:flex-end; gap:24px; margin-top:12px; align-items:center;">
           <div class="price-block">
             <div class="list-price">${money(result.total)}</div>
-            <div class="net-price">net ${money(net)} @ ${state.discountPct}% off</div>
+            <div class="net-price">net ${money(net)} @ ${offText(state.discountLabel)}</div>
           </div>
           <button class="btn" id="skuAddToQuote">Add to Quote</button>
         </div>
@@ -284,6 +316,7 @@ function renderSkuResult() {
       listPrice: result.total,
       qty: 1,
       discountPct: state.discountPct,
+      discountLabel: state.discountLabel,
       note: result.unresolved.length ? `Unresolved items were not priced: ${result.unresolved.join(' ')}` : null,
     });
     saveQuote();
@@ -303,32 +336,39 @@ function initDiscountBar() {
   const pctInput = document.getElementById('discountPctInput');
   const multInput = document.getElementById('discountMultInput');
 
-  pctInput.value = state.discountPct;
+  pctInput.value = state.discountLabel;
   multInput.value = fmtMult(multiplierFromPct(state.discountPct));
 
+  // Leaving the field with something unreadable (e.g. "50-") puts the discount in effect back.
+  pctInput.addEventListener('change', () => {
+    if (!parseDiscount(pctInput.value)) pctInput.value = state.discountLabel;
+  });
+
   pctInput.addEventListener('input', () => {
-    const v = parseFloat(pctInput.value);
-    if (isNaN(v)) return;
-    state.discountPct = r2(v);
+    const parsed = parseDiscount(pctInput.value);
+    if (!parsed) return;
+    setDiscount(parsed);
     multInput.value = fmtMult(multiplierFromPct(state.discountPct));
     saveDiscount();
     renderResults();
+    renderSkuResult();
   });
 
   multInput.addEventListener('input', () => {
     const v = parseFloat(multInput.value);
     if (isNaN(v)) return;
-    state.discountPct = pctFromMultiplier(v);
-    pctInput.value = state.discountPct;
+    setDiscount(discountFromMultiplier(v));
+    pctInput.value = state.discountLabel;
     saveDiscount();
     renderResults();
+    renderSkuResult();
   });
 
   document.getElementById('applyDiscountAll').addEventListener('click', () => {
-    state.quote.forEach(l => l.discountPct = state.discountPct);
+    state.quote.forEach(l => { l.discountPct = state.discountPct; l.discountLabel = state.discountLabel; });
     saveQuote();
     renderQuote();
-    showToast(`Applied ${state.discountPct}% off to all quote lines`);
+    showToast(`Applied ${offText(state.discountLabel)} to all quote lines`);
   });
 }
 
@@ -378,7 +418,7 @@ function renderQuote() {
         </td>
         <td style="max-width:320px;">${renderQuoteDesc(l)}${l.note ? `<div class="note-flag">⚠ ${escapeHtml(l.note)}</div>` : ''}</td>
         <td class="num">${money(l.listPrice)}</td>
-        <td><input type="number" class="qb-disc" min="0" max="100" step="0.01" value="${r2(l.discountPct)}" onchange="updateQuoteLine(${i}, 'discountPct', this.value)">%</td>
+        <td><input type="text" class="qb-disc" value="${lineDiscountLabel(l)}" onchange="updateQuoteLine(${i}, 'discountPct', this.value)">${lineDiscountLabel(l).includes('-') ? '' : '%'}</td>
         <td class="num">${money(netUnit)}</td>
         <td class="num">${money(extNet)}</td>
         <td><button class="btn danger small" onclick="removeQuoteLine(${i})">✕</button></td>
@@ -574,9 +614,19 @@ function updateEmailPreview() {
 }
 
 window.updateQuoteLine = function (i, field, value) {
+  if (field === 'discountPct') {
+    const parsed = parseDiscount(value);
+    if (parsed) {
+      state.quote[i].discountPct = parsed.pct;
+      state.quote[i].discountLabel = parsed.label;
+      saveQuote();
+    }
+    renderQuote(); // an unreadable entry just redraws the discount in effect
+    return;
+  }
   const v = parseFloat(value);
   if (isNaN(v) || v < 0) return;
-  state.quote[i][field] = field === 'discountPct' ? r2(v) : v;
+  state.quote[i][field] = v;
   saveQuote();
   renderQuote();
 };

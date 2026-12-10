@@ -23,13 +23,13 @@
   <div class="discount-bar">
     <div class="discount-field">
       <label for="discountPctInput">Discount % off list</label>
-      <input type="number" id="discountPctInput" min="0" max="100" step="0.01">
+      <input type="text" id="discountPctInput" placeholder="65 or 50-10" autocomplete="off">
     </div>
     <div class="discount-field">
       <label for="discountMultInput">Net multiplier</label>
       <input type="number" id="discountMultInput" min="0" max="1" step="0.0001">
     </div>
-    <div class="discount-hint">This sets the default net price shown in Lookup and applied to newly added quote lines. Each quote line's discount can still be edited individually.</div>
+    <div class="discount-hint">Enter a single percentage (65) or a chain (50-10). This sets the default net price shown in Lookup and applied to newly added quote lines. Each quote line's discount can still be edited individually.</div>
     <button class="btn ghost" id="applyDiscountAll">Apply to all quote lines</button>
   </div>
 

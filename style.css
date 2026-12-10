@@ -335,7 +335,7 @@ table.quote-table tr:last-child td { border-bottom: none; }
 table.quote-table .part-no { font-family: var(--mono); color: var(--text-0); font-weight: 600; }
 table.quote-table .num { font-family: var(--mono); text-align: right; }
 
-table.quote-table input[type="number"] {
+table.quote-table input[type="number"], table.quote-table input.qb-disc {
   padding: 6px 8px;
   font-family: var(--mono);
 }
