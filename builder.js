@@ -26,6 +26,17 @@ const ELECTRIFIED_COMPOUND_CODES = ['EE ER EX', 'ER EX W', 'EB W', 'EEX W', 'EX 
 
 // catGroup -> { CODE -> [ { host, kind: 'option'|'accessory', code, label, price, page, controller? } ] }
 const ELEC_OPTION_INDEX = {};
+// The catalog marks footnotes with asterisks in the part number ("84-800**"). Show clean part numbers and
+// spell out the footnote that matters (PDF pp.66-68) as a plain note. On 84-800/85-800 the mark has no
+// wording of its own; their descriptions already carry the standard defaults.
+const COVER_LOCK_NOTE = 'Cover lock and keys sold separately.';
+const COVER_LOCK_PARTS = new Set(['10-800', '11-800', '30-800', '40-800', '41-800', '80-800', '81-800', '82-800', '83-800']);
+DETEX_DATA.forEach(r => {
+  if (r.part.includes('*')) r.part = r.part.replace(/[\s*]+$/, '');
+  if (r.part === '41-800') r.desc = r.desc.replace('**', '');
+  if (COVER_LOCK_PARTS.has(r.part)) r.info = COVER_LOCK_NOTE;
+});
+
 const ELEC_DASHED_CODES = new Set(); // multi-piece codes typed with dashes, e.g. PT-5, EWH8-626, 81-800
 Object.keys(ELECTRIFIED_OPTIONS).forEach(g => {
   const idx = {};
@@ -479,6 +490,7 @@ function buildAssembledSku(raw) {
       if (e.pdfPrintedPrice !== undefined) {
         optLine.note = `PDF p.${e.page} prints $${e.pdfPrintedPrice} for ${e.code} under ${e.host}, but the same part number is $${e.price} on the other pages and in the price list — priced at $${e.price}. Confirm.`;
       }
+      if (COVER_LOCK_PARTS.has(e.code)) optLine.info = COVER_LOCK_NOTE;
       lines.push(optLine);
       return;
     }

@@ -160,6 +160,7 @@ function catalogCardHtml(r, idx, prefix) {
         <div class="desc">
           ${escapeHtml(r.desc || '(no description)')}
           <div class="fam-line">${escapeHtml(r.fam)} · ${escapeHtml(r.uoi)}${r.warr ? ' · ' + escapeHtml(r.warr) : ''}</div>
+          ${r.info ? `<div class="info-line">${escapeHtml(r.info)}</div>` : ''}
           ${r.note ? `<div class="note-flag">⚠ ${escapeHtml(r.note)}</div>` : ''}
         </div>
         <div class="price-block">
@@ -228,6 +229,7 @@ window.addToQuote = function (idx, prefix) {
       discountPct: state.discountPct,
       discountLabel: state.discountLabel,
       note: r.note || null,
+      info: r.info || null,
     });
   }
   saveQuote();
@@ -374,7 +376,9 @@ function initDiscountBar() {
 
 // ---------- Quote builder ----------
 function renderQuoteDesc(l) {
-  if (!l.breakdown || l.breakdown.length === 0) return escapeHtml(l.desc);
+  if (!l.breakdown || l.breakdown.length === 0) {
+    return escapeHtml(l.desc) + (l.info ? `<div class="info-line">${escapeHtml(l.info)}</div>` : '');
+  }
   return `<div class="qb-breakdown">${l.breakdown.map(b => `
     <div class="qb-breakdown-item">
       <div class="qb-breakdown-row"><span>${escapeHtml(b.label)}</span><span class="num">${money(b.price)}</span></div>
@@ -491,6 +495,7 @@ function buildEmailText() {
       l.breakdown.forEach(b => lines.push(...emailComponentLines(b)));
     } else if (l.desc) {
       lines.push(...wrapEmail(l.desc, '   ', '   '));
+      if (l.info) lines.push(...wrapEmail(l.info, '   ', '   '));
     }
     lines.push(`   List: ${money(l.listPrice)}`);
     const multStr = fmtMult(mult).replace(/^0\./, '.');
@@ -563,7 +568,7 @@ function quoteDocHtml() {
         return compRow(inner, money(b.price));
       }).join('');
     } else if (l.desc) {
-      rows += compRow(escapeHtml(l.desc), '');
+      rows += compRow(escapeHtml(l.desc) + (l.info ? `<div style="font-size:7pt;line-height:1.3;font-style:italic;">${escapeHtml(l.info)}</div>` : ''), '');
     }
     return `<tbody style="page-break-inside:avoid;break-inside:avoid;">${rows}</tbody>`;
   }).join('');
