@@ -119,6 +119,10 @@ function mergeCompoundTokens(tokens) {
       const dashed = slice.join('-').toUpperCase();
       if (ELEC_DASHED_CODES.has(dashed)) { matched = { span, joined: dashed }; break; }
     }
+    // "EE ER" without the EX is the price list's own short form of EE ER EX (PDF pp.34, 39).
+    if (!matched && String(tokens[i]).toUpperCase() === 'EE' && String(tokens[i + 1]).toUpperCase() === 'ER') {
+      matched = { span: 2, joined: 'EE ER EX' };
+    }
     if (matched) { out.push(matched.joined); i += matched.span; }
     else { out.push(tokens[i]); i += 1; }
   }
@@ -191,12 +195,19 @@ function smartSplitRest(afterSeriesStr, seriesKey, rules, trimKeysUpper, catGrou
     const seg = segmentRunTogether(piece, seriesKey, rules, trimKeysUpper, catGroup);
     if (seg) { out.push(...seg); return; }
     if (!/x/i.test(piece)) { out.push(piece); return; }
-    const subParts = piece.split(/x+/i).map(s => s.trim()).filter(Boolean);
-    const expanded = subParts.map(sp => known(sp) ? [sp] : segmentRunTogether(sp, seriesKey, rules, trimKeysUpper, catGroup));
-    if (subParts.length > 1 && expanded.every(Boolean)) {
-      expanded.forEach(e => out.push(...e));
-    } else {
-      out.push(piece);
+    // Split at every "x", re-joining where the X belongs to a code (EX, EXV, LX, EUxDM, RCxBG). Anything
+    // still unknown stays as its own token, so only that code is flagged and the rest still price.
+    const atoms = piece.split(/x/i).map(s => s.trim());
+    let i = 0;
+    while (i < atoms.length) {
+      let j = Math.min(atoms.length, i + 3);
+      while (j > i + 1 && !known(atoms.slice(i, j).join('X'))) j--;
+      const code = atoms.slice(i, j).join('X');
+      if (code) {
+        const run = known(code) ? null : segmentRunTogether(code, seriesKey, rules, trimKeysUpper, catGroup);
+        out.push(...(run || [code]));
+      }
+      i = j;
     }
   });
   return out;
