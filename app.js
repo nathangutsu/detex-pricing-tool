@@ -110,6 +110,12 @@ function populateCategoryFilter() {
   });
 }
 
+// Every list of parts shows the "(std.)" ones at the top; the rest keep their order.
+function stdFirst(records) {
+  const rank = r => (/\(std\.?\)/i.test(r.part) ? 0 : 1);
+  return records.slice().sort((a, b) => rank(a) - rank(b));
+}
+
 function searchRecords(query, cat) {
   const q = query.trim().toLowerCase();
   let results = DETEX_DATA;
@@ -121,7 +127,7 @@ function searchRecords(query, cat) {
       r.fam.toLowerCase().includes(q)
     );
   }
-  return results;
+  return stdFirst(results);
 }
 
 function renderResults() {
@@ -194,7 +200,7 @@ function catalogIndex() {
   return _catalogIndex;
 }
 function findCatalogExact(q) {
-  return catalogIndex().get(catalogKey(q)) || [];
+  return stdFirst(catalogIndex().get(catalogKey(q)) || []);
 }
 function findCatalogNear(q, limit) {
   const key = catalogKey(q);
@@ -204,7 +210,7 @@ function findCatalogNear(q, limit) {
     else if (k.includes(key)) contains.push([k, recs]);
   });
   const byLen = (x, y) => x[0].length - y[0].length || x[0].localeCompare(y[0]);
-  return starts.sort(byLen).concat(contains.sort(byLen)).flatMap(x => x[1]).slice(0, limit || 25);
+  return stdFirst(starts.sort(byLen).concat(contains.sort(byLen)).flatMap(x => x[1])).slice(0, limit || 25);
 }
 
 function escapeHtml(s) {
