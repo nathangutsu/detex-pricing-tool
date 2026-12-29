@@ -192,9 +192,14 @@ function catalogIndex() {
   if (!_catalogIndex) {
     _catalogIndex = new Map();
     DETEX_DATA.forEach(r => {
-      const k = catalogKey(r.part);
-      if (!_catalogIndex.has(k)) _catalogIndex.set(k, []);
-      _catalogIndex.get(k).push(r);
+      const names = [r.part];
+      // EasyKits carry two numbers ("EDx10EDx1S-1 / 107800-3"); either one, or both, finds the kit.
+      if (r.cat === 'EASYKITS' && r.part.includes('/')) names.push(...r.part.split('/'), r.part.replace(/\s*\/\s*/, '/'));
+      names.forEach(name => {
+        const k = catalogKey(name.trim());
+        if (!_catalogIndex.has(k)) _catalogIndex.set(k, []);
+        _catalogIndex.get(k).push(r);
+      });
     });
   }
   return _catalogIndex;
@@ -210,7 +215,7 @@ function findCatalogNear(q, limit) {
     else if (k.includes(key)) contains.push([k, recs]);
   });
   const byLen = (x, y) => x[0].length - y[0].length || x[0].localeCompare(y[0]);
-  return stdFirst(starts.sort(byLen).concat(contains.sort(byLen)).flatMap(x => x[1])).slice(0, limit || 25);
+  return stdFirst([...new Set(starts.sort(byLen).concat(contains.sort(byLen)).flatMap(x => x[1]))]).slice(0, limit || 25);
 }
 
 function escapeHtml(s) {
