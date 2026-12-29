@@ -34,6 +34,8 @@ const COVER_LOCK_PARTS = new Set(['10-800', '11-800', '30-800', '40-800', '41-80
 // Controllers the spreadsheet marks discontinued (the PDF still lists them). They still price; they're labeled.
 const DISCONTINUED_CONTROLLERS = new Set(['81-800', '82-800', '83-800']);
 const DISCONTINUED_TEXT = 'discontinued effective August 17, 2026; see PS82';
+// The replacement for those three (spreadsheet; PDF p.66). Priced only when typed into a string.
+const PS82_CODES = new Set(['PS82', 'PS82XLT']);
 function partInfo(code) {
   const base = String(code).split('x')[0]; // 81-800x220 and 81-800xM12 are discontinued with their base unit
   return [
@@ -158,6 +160,7 @@ function mergeCompoundTokens(tokens) {
 function isKnownWholeToken(piece, seriesKey, rules, trimKeysUpper, catGroup) {
   const upper = piece.toUpperCase();
   if (ALL_FINISHES.has(piece)) return true;
+  if (PS82_CODES.has(upper)) return true;
   if (piece === '36' || piece === '48' || piece === '60') return true;
   if (piece === '96' || piece === '120') return true;
   if (HANDING_CODES.has(upper)) return true;
@@ -456,7 +459,8 @@ function buildAssembledSku(raw) {
       if (elig.needsController) {
         const hostData = ELECTRIFIED_OPTIONS[catGroup][upper];
         const ctrls = hostData ? Object.keys(hostData.accessories).filter(c => hostData.accessories[c].controller) : [];
-        if (ctrls.length && !ctrls.some(c => restSet.has(c.toUpperCase()))) {
+        const hasPs82 = ctrls.some(c => DISCONTINUED_CONTROLLERS.has(c)) && [...PS82_CODES].some(c => restSet.has(c));
+        if (ctrls.length && !hasPs82 && !ctrls.some(c => restSet.has(c.toUpperCase()))) {
           const listing = ctrls.map(c => `${c} ($${hostData.accessories[c].price.toLocaleString()})`).join(' / ');
           const ended = ctrls.filter(c => DISCONTINUED_CONTROLLERS.has(c));
           const endedMsg = ended.length ? `${ended.join(', ')} ${DISCONTINUED_TEXT}.` : '';
@@ -477,6 +481,12 @@ function buildAssembledSku(raw) {
           page: rules.options['W'].page,
         });
       }
+      return;
+    }
+    if (PS82_CODES.has(upper)) {
+      const rec = DETEX_DATA.find(r => r.part.toUpperCase() === upper);
+      const less = upper.endsWith('LT') ? ', less transformer' : '';
+      lines.push({ label: `${rec.part} — Controller and power supply, 2A${less} (replaces 81-800, 82-800, 83-800)`, price: rec.price, page: 66 });
       return;
     }
     const optEntries = ELEC_OPTION_INDEX[catGroup] && ELEC_OPTION_INDEX[catGroup][upper];
