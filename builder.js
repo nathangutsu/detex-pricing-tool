@@ -513,8 +513,9 @@ function buildAssembledSku(raw) {
     });
   }
 
-  const finish = deviceFinishToken || DEVICE_FINISH_DEFAULT[seriesKey];
   const width = widthToken || '36';
+  // 60" (10 Series only) isn't made in the usual 630 default, so it defaults to 628 (the catalog's "std." at 60").
+  const finish = deviceFinishToken || (seriesKey === '10' && width === '60' ? '628' : DEVICE_FINISH_DEFAULT[seriesKey]);
   const finishAssumed = !deviceFinishToken;
   const widthAssumed = !widthToken;
 
