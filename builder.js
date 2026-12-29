@@ -31,10 +31,21 @@ const ELEC_OPTION_INDEX = {};
 // wording of its own; their descriptions already carry the standard defaults.
 const COVER_LOCK_NOTE = 'Cover lock and keys sold separately.';
 const COVER_LOCK_PARTS = new Set(['10-800', '11-800', '30-800', '40-800', '41-800', '80-800', '81-800', '82-800', '83-800']);
+// Controllers the spreadsheet marks discontinued (the PDF still lists them). They still price; they're labeled.
+const DISCONTINUED_CONTROLLERS = new Set(['81-800', '82-800', '83-800']);
+const DISCONTINUED_TEXT = 'discontinued effective August 17, 2026; see PS82';
+function partInfo(code) {
+  const base = String(code).split('x')[0]; // 81-800x220 and 81-800xM12 are discontinued with their base unit
+  return [
+    COVER_LOCK_PARTS.has(code) ? COVER_LOCK_NOTE : '',
+    DISCONTINUED_CONTROLLERS.has(base) ? DISCONTINUED_TEXT.charAt(0).toUpperCase() + DISCONTINUED_TEXT.slice(1) + '.' : '',
+  ].filter(Boolean).join(' ');
+}
 DETEX_DATA.forEach(r => {
   if (r.part.includes('*')) r.part = r.part.replace(/[\s*]+$/, '');
   if (r.part === '41-800') r.desc = r.desc.replace('**', '');
-  if (COVER_LOCK_PARTS.has(r.part)) r.info = COVER_LOCK_NOTE;
+  const info = partInfo(r.part);
+  if (info) r.info = info;
 });
 
 const ELEC_DASHED_CODES = new Set(); // multi-piece codes typed with dashes, e.g. PT-5, EWH8-626, 81-800
@@ -447,7 +458,9 @@ function buildAssembledSku(raw) {
         const ctrls = hostData ? Object.keys(hostData.accessories).filter(c => hostData.accessories[c].controller) : [];
         if (ctrls.length && !ctrls.some(c => restSet.has(c.toUpperCase()))) {
           const listing = ctrls.map(c => `${c} ($${hostData.accessories[c].price.toLocaleString()})`).join(' / ');
-          note = [note, `Controller not included — options: ${listing}. Add one to this string to price it.`].filter(Boolean).join(' ');
+          const ended = ctrls.filter(c => DISCONTINUED_CONTROLLERS.has(c));
+          const endedMsg = ended.length ? `${ended.join(', ')} ${DISCONTINUED_TEXT}.` : '';
+          note = [note, `Controller not included — options: ${listing}. Add one to this string to price it.`, endedMsg].filter(Boolean).join(' ');
         }
       }
       const fnLine = { label, price, page, note, info: elig.info };
@@ -490,7 +503,7 @@ function buildAssembledSku(raw) {
       if (e.pdfPrintedPrice !== undefined) {
         optLine.note = `PDF p.${e.page} prints $${e.pdfPrintedPrice} for ${e.code} under ${e.host}, but the same part number is $${e.price} on the other pages and in the price list — priced at $${e.price}. Confirm.`;
       }
-      if (COVER_LOCK_PARTS.has(e.code)) optLine.info = COVER_LOCK_NOTE;
+      if (partInfo(e.code)) optLine.info = partInfo(e.code);
       lines.push(optLine);
       return;
     }
